@@ -1,0 +1,105 @@
+name: Build ESP32 Firmware
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read build version
+        id: version
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          with open("src/firmware/main/version.hpp", "r", encoding="utf-8") as f:
+              text = f.read()
+          m = re.search(r'#define\s+AUTOJB4_VERSION\s+"(\d+\.\d+(?:\.\d+)?)"', text)
+          if not m:
+              sys.exit("Could not read AUTOJB4_VERSION from src/firmware/main/version.hpp.")
+          version = m.group(1)
+          if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ.get("GITHUB_REF_NAME") != f"v{version}":
+              sys.exit(f"Tag {os.environ.get('GITHUB_REF_NAME')} does not match AUTOJB4_VERSION {version}.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={version}\n")
+          EOF
+
+      - name: Install ESP-IDF v6.0.2 (esp32)
+        run: |
+          echo "IDF_PATH=$RUNNER_TEMP/esp-idf" >> "$GITHUB_ENV"
+          echo "IDF_TOOLS_PATH=$RUNNER_TEMP/espressif" >> "$GITHUB_ENV"
+          export IDF_PATH="$RUNNER_TEMP/esp-idf"
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/espressif"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-venv libusb-1.0-0 ccache
+          git clone --depth 1 --branch v6.0.2 --recurse-submodules --shallow-submodules https://github.com/espressif/esp-idf.git "$IDF_PATH"
+          "$IDF_PATH/install.sh" esp32
+
+      - name: Build ESP32 firmware
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C src/firmware -B build/firmware build
+
+      - name: Run host tests
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 -c "import cryptography" 2>/dev/null || python3 -m pip install cryptography
+          cmake -S src/tests/host -B build/host
+          cmake --build build/host
+          ./build/host/test_protocol
+          python3 src/tests/host/mock_ps4.py --self-test
+
+      - name: Package firmware archive
+        run: |
+          python3 - <<'EOF'
+          import zipfile
+
+          files = [
+              "build/firmware/autojb4.bin",
+              "build/firmware/bootloader/bootloader.bin",
+              "build/firmware/partition_table/partition-table.bin",
+              "build/firmware/flash_args",
+              "build/firmware/flasher_args.json",
+          ]
+          with zipfile.ZipFile("build/autojb4-esp32.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+              for path in files:
+                  zf.write(path, path)
+          EOF
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: autojb4-esp32
+          if-no-files-found: error
+          path: |
+            build/autojb4-esp32.zip
+            build/firmware/autojb4.bin
+            build/firmware/bootloader/bootloader.bin
+            build/firmware/partition_table/partition-table.bin
+            build/firmware/flash_args
+            build/firmware/flasher_args.json
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: AutoJB4 v${{ steps.version.outputs.version }}
+          fail_on_unmatched_files: true
+          files: |
+            build/autojb4-esp32.zip
+            build/firmware/autojb4.bin
+            build/firmware/bootloader/bootloader.bin
+            build/firmware/partition_table/partition-table.bin

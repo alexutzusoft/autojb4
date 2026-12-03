@@ -1,0 +1,54 @@
+menu "AutoJB4 Configuration"
+
+    config AUTOJB4_SOFTAP_SSID
+        string "Setup SoftAP SSID"
+        default "AutoJB4-Setup"
+        help
+            Wi-Fi SSID broadcast when AutoJB4 enters setup/captive portal mode.
+
+    config AUTOJB4_SOFTAP_PASS
+        string "Setup SoftAP Password (empty = open)"
+        default ""
+        help
+            Optional WPA2 password (8+ chars) for Setup SoftAP, or empty for open.
+
+    config AUTOJB4_BROWSER_TITLE_ID
+        string "Default PS4 Browser Title ID"
+        default "NPXS20102"
+        help
+            Static Title ID for the built-in PS4 web browser.
+
+    config AUTOJB4_EXPLOIT_DELAY_MS
+        int "Default Exploit Wait Delay (ms)"
+        range 1000 120000
+        default 10000
+        help
+            Time to wait after launching the browser before sending the PS button press.
+
+    config AUTOJB4_POLL_INTERVAL_MS
+        int "Default UDP 987 Poll Interval (ms)"
+        range 100 30000
+        default 250
+        help
+            Interval between UDP 987 SRCH polls.
+
+    config AUTOJB4_BOOT_BTN_GPIO
+        int "BOOT/Trigger Button GPIO"
+        range 0 39
+        default 0
+        help
+            GPIO number for short-press manual launch and 3s long-press SoftAP reset.
+
+    config AUTOJB4_DEFAULT_WIFI_SSID
+        string "Fallback Wi-Fi SSID (optional)"
+        default ""
+
+    config AUTOJB4_DEFAULT_WIFI_PASS
+        string "Fallback Wi-Fi Password (optional)"
+        default ""
+
+    config AUTOJB4_DEFAULT_CREDENTIAL
+        string "Fallback PS4 user-credential (64 hex chars, optional)"
+        default ""
+
+endmenu
