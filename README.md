@@ -156,6 +156,7 @@ python src/tests/host/mock_ps4.py --self-test
 
 ## Credits & Licenses
 
+- Original idea inspired by [The Taint of Greatness](https://www.youtube.com/@taintofgreatness) (YouTube) — thanks for the ESP32 auto-jailbreak concept.
 - Built with [ESP-IDF](https://github.com/espressif/esp-idf) (mbedTLS and lwIP).
 - Built to pair with browser-based PS4 jailbreak hosts such as Entry4 (`https://e4.alexutzu.pro/auto`).
 - Project code is released under the [MIT License](LICENSE).
